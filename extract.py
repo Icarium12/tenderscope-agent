@@ -1,0 +1,47 @@
+import os
+from datetime import date
+
+from dotenv import load_dotenv
+from langchain_groq import ChatGroq
+from pydantic import BaseModel, Field, field_validator
+
+load_dotenv()
+
+class Tender(BaseModel):
+    title: str
+    buyer: str | None = Field(description="The buyer's stated contract value or budget, with currency. "
+                                          "Not bid security, deposits or document fees. Null if not stated.")
+    country: str | None
+    deadline: date | None = Field(description="Submission deadline")
+    budget: str | None = Field(description="Amount with currency, as written")
+    requirements: list[str] = Field(description="Everything a bidder must have, submit or pay to take part, "
+                                                "including eligibility, documents, submission format "
+                                                "(e.g. sealed envelope), bid security and fees. "
+                                                "Use an empty list if none are stated."
+
+    )
+    @field_validator("requirements", mode="before")
+    @classmethod
+    def none_to_list(cls, value):
+        return value or []
+
+llm = ChatGroq(model=os.environ["GROQ_MODEL"], temperature=0)
+extractor = llm.with_structured_output(Tender, method="json_schema")
+
+def extract_tender(text: str) -> Tender:
+    return extractor.invoke([
+        ("system", "Extract tender details. Use only what the text states. "
+                  "If something is missing, return null. Never guess."),
+        ("human", text),
+    ])
+
+
+SAMPLE = """
+The Ministry of Digital Economy of Benin invites bids for the supply and
+installation of 200 laptops for public schools. Bids close on 15 January 2027.
+Bidders must be registered companies with at least 3 years of experience
+and must provide a tax clearance certificate.
+"""
+
+if __name__ == "__main__":
+    print(extract_tender(SAMPLE).model_dump_json(indent=2))
