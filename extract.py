@@ -14,13 +14,19 @@ class Tender(BaseModel):
     country: str | None
     deadline: date | None = Field(description="Submission deadline")
     budget: str | None = Field(description="Amount with currency, as written")
-    requirements: list[str] = Field(description="Everything a bidder must have, submit or pay to take part, "
-                                                "including eligibility, documents, submission format "
-                                                "(e.g. sealed envelope), bid security and fees. "
-                                                "Use an empty list if none are stated."
+    requirements: list[str] = Field(
+        description="Everything a bidder must have, submit or pay to take part, "
+                    "including eligibility, documents, submission format "
+                    "(e.g. sealed envelope), bid security and fees. "
+                    "Use an empty list if none are stated."
 
     )
-    @field_validator("requirements", mode="before")
+    contract_terms: list [str] = Field(
+        description="Obligations that apply only after winning, such as delivery, "
+                    "performance security, penalties, payment and insurance of goods. "
+                    "Use an empty list if none are stated."
+    )
+    @field_validator("requirements", "contract_terms", mode="before")
     @classmethod
     def none_to_list(cls, value):
         return value or []

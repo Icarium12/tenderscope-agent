@@ -97,6 +97,14 @@ CASES = [
                     "requirements": [["legal"],
                                     ["conflict of interest"],
                                     ["debar", "suspend", "ineligib"]]},
-    }
-
+    },
+    {
+        "id": "it_items",
+        "text": Path("tenders/it_items.txt").read_text(encoding="utf-8"),
+        "expected": {"buyer": "Human Virology", "country": "Nigeria",
+                    "deadline": "2026-03-13", "budget": None,
+                    "requirements": [["legal"],
+                                    ["conflict of interest"],
+                                    ["debar", "suspend", "ineligib"]]},
+    },
 ]
