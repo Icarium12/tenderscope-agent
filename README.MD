@@ -15,6 +15,35 @@ The extractor returns a Pydantic model containing the tender title, buyer, count
 - Includes a LangGraph workflow that retries extraction when required fields are missing.
 - Provides evaluation cases for English, French, Benin, and Nigerian tender documents.
 
+## Example
+
+Input (the sample in `extract.py`):
+
+```text
+The Ministry of Digital Economy of Benin invites bids for the supply and
+installation of 200 laptops for public schools. Bids close on 15 January 2027.
+Bidders must be registered companies with at least 3 years of experience
+and must provide a tax clearance certificate.
+```
+
+Expected output (illustrative; exact wording varies by model):
+
+```json
+{
+  "title": "Supply and installation of 200 laptops for public schools",
+  "buyer": "Ministry of Digital Economy",
+  "country": "Benin",
+  "deadline": "2027-01-15",
+  "budget": null,
+  "requirements": [
+    "Registered company",
+    "At least 3 years of experience",
+    "Tax clearance certificate"
+  ],
+  "contract_terms": []
+}
+```
+
 ## Project layout
 
 - `extract.py` - Pydantic tender schema and Groq structured extraction.
@@ -62,7 +91,7 @@ python -m pip install --upgrade pip
 Install the required packages:
 
 ```powershell
-python -m pip install python-dotenv langchain-groq langgraph pydantic "psycopg[binary]" pgvector rank-bm25 sentence-transformers requests beautifulsoup4 pypdf
+python -m pip install -r requirements.txt
 ```
 
 Start PostgreSQL and create a database, then configure the environment:

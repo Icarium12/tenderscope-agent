@@ -9,17 +9,16 @@ load_dotenv()
 
 class Tender(BaseModel):
     title: str
-    buyer: str | None = Field(description="The buyer's stated contract value or budget, with currency. "
-                                          "Not bid security, deposits or document fees. Null if not stated.")
+    buyer: str | None = Field(description="Organisation issuing the tender.")
     country: str | None
     deadline: date | None = Field(description="Submission deadline")
     budget: str | None = Field(description="Amount with currency, as written")
     requirements: list[str] = Field(
-        description="Everything a bidder must have, submit or pay to take part, "
-                    "including eligibility, documents, submission format "
-                    "(e.g. sealed envelope), bid security and fees. "
-                    "Use an empty list if none are stated."
-
+    description="Everything a bidder must have, submit or pay to take part, "
+                "including eligibility, registration level, documents, "
+                "submission format (e.g. sealed envelope), bid security, fees, "
+                "and any terms or schedules the bid must comply with. "
+                "Use an empty list if none are stated."
     )
     contract_terms: list [str] = Field(
         description="Obligations that apply only after winning, such as delivery, "

@@ -1,0 +1,11 @@
+python-dotenv
+langchain-groq
+langgraph
+pydantic
+psycopg[binary]
+pgvector
+rank-bm25
+sentence-transformers
+requests
+beautifulsoup4
+pypdf
