@@ -11,15 +11,16 @@ QUESTIONS = [
     "bidder eligibility criteria, critères de qualification",
     "documents bidders must submit, pièces à fournir",
     "bid security, sealed envelope, garantie de soumission",
+    "payment terms, advance payment, price adjustment, subcontracting, insurance",
+    "technical specifications and quantity, schedule of requirements",
 ]
 
-def extract_from_pdf(url):
-    text = load_pdf(url)
+def extract_from_text(text):
     if not text.strip():
-        raise ValueError("No text found in PDF (it may be scanned)")
+        raise ValueError("No text found")
     chunks = chunk(text)
 
-    picked = [chunks[0]]  # the opening usually names the buyer and title
+    picked = [chunks[0]]
     with connect() as conn:
         doc_id = ingest(conn, chunks)
         for question in QUESTIONS:
@@ -27,9 +28,11 @@ def extract_from_pdf(url):
                 if hit not in picked:
                     picked.append(hit)
 
-    context = "\n\n[...]\n\n".join(picked)
     print(f"Using {len(picked)} of {len(chunks)} chunks")
-    return extract_tender(context)
+    return extract_tender("\n\n[...]\n\n".join(picked))
+
+def extract_from_pdf(url):
+    return extract_from_text(load_pdf(url))
 
 if __name__ == "__main__":
     print(extract_from_pdf(sys.argv[1]).model_dump_json(indent=2))
