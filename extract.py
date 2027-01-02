@@ -26,7 +26,8 @@ class Tender(BaseModel):
     )
     contract_terms: list [str] = Field(
         description="Obligations that apply only after winning, such as delivery, "
-                    "performance security, penalties, payment and insurance of goods. "
+                    "performance security, penalties, payment, advance payment, tax "
+                    "deductions, fixed or adjustable prices, subcontracting and insurance. "
                     "Use an empty list if none are stated."
     )
     @field_validator("requirements", "contract_terms", mode="before")
