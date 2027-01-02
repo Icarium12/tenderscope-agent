@@ -9,3 +9,8 @@ sentence-transformers
 requests
 beautifulsoup4
 pypdf
+rapidocr
+onnxruntime
+pypdfium2
+pillow
+pytest

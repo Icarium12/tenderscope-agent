@@ -15,7 +15,13 @@ QUESTIONS = [
     "technical specifications and quantity, schedule of requirements",
 ]
 
-def extract_from_text(text):
+SHORT_TEXT = 16000  # characters that fit in one request without retrieval
+
+def select_context(text):
+    """Keep short documents whole and retrieve the useful parts of long ones."""
+    return text if len(text) <= SHORT_TEXT else retrieve(text)
+
+def retrieve(text):
     if not text.strip():
         raise ValueError("No text found")
     chunks = chunk(text)
@@ -29,7 +35,10 @@ def extract_from_text(text):
                     picked.append(hit)
 
     print(f"Using {len(picked)} of {len(chunks)} chunks")
-    return extract_tender("\n\n[...]\n\n".join(picked))
+    return "\n\n[...]\n\n".join(picked)
+
+def extract_from_text(text):
+    return extract_tender(retrieve(text))
 
 def extract_from_pdf(url):
     return extract_from_text(load_pdf(url))

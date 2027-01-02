@@ -1,145 +1,116 @@
 # TenderScope
 
-TenderScope is an experimental Python pipeline for extracting structured tender and procurement information from tender documents. It combines PDF/text ingestion, dense semantic search, BM25 keyword search, and Groq-hosted structured LLM extraction.
+TenderScope finds open public tenders in Benin, reads the official notices, and turns each one into a short structured summary that can be published to a Telegram channel.
 
-The extractor returns a Pydantic model containing the tender title, buyer, country, submission deadline, budget, bidder requirements, and contract terms.
+Most notices are scanned PDFs in formal French, several pages long. TenderScope pulls out what a bidder needs first: what is being bought, by whom, the deadline, and what it takes to qualify.
 
-## Features
+## How it works
 
-- Extracts tender details from PDF URLs or plain text.
-- Uses a hybrid retrieval pipeline with:
-  - dense embeddings from `intfloat/multilingual-e5-small`
-  - BM25 keyword matching
-  - reciprocal rank fusion
-- Stores document chunks and embeddings in PostgreSQL with pgvector.
-- Includes a LangGraph workflow that retries extraction when required fields are missing.
-- Provides evaluation cases for English, French, Benin, and Nigerian tender documents.
-
-## Example
-
-Input (the sample in `extract.py`):
-
-```text
-The Ministry of Digital Economy of Benin invites bids for the supply and
-installation of 200 laptops for public schools. Bids close on 15 January 2027.
-Bidders must be registered companies with at least 3 years of experience
-and must provide a tax clearance certificate.
+```mermaid
+flowchart LR
+    A[Procurement portal] --> B[Download PDF]
+    B --> C{Has text?}
+    C -- no --> D[OCR]
+    C -- yes --> E{Long?}
+    D --> E
+    E -- yes --> F[Hybrid retrieval]
+    E -- no --> G[LLM extraction]
+    F --> G
+    G --> H{Checks pass?}
+    H -- retry once --> G
+    H -- yes --> I[(ready)]
+    H -- no --> J[(needs review)]
+    I --> K[Telegram]
 ```
 
-Expected output (illustrative; exact wording varies by model):
-
-```json
-{
-  "title": "Supply and installation of 200 laptops for public schools",
-  "buyer": "Ministry of Digital Economy",
-  "country": "Benin",
-  "deadline": "2027-01-15",
-  "budget": null,
-  "requirements": [
-    "Registered company",
-    "At least 3 years of experience",
-    "Tax clearance certificate"
-  ],
-  "contract_terms": []
-}
-```
-
-## Project layout
-
-- `extract.py` - Pydantic tender schema and Groq structured extraction.
-- `rag_extract.py` - PDF/text ingestion and hybrid RAG extraction.
-- `store.py` - PostgreSQL, pgvector, embeddings, chunk storage, and hybrid search.
-- `search.py` - PDF loading, chunking, and search experiments.
-- `graph.py` - LangGraph extraction and review workflow.
-- `evaluate.py` - extraction accuracy evaluation over the test cases.
-- `cases.py` - evaluation cases and expected results.
-- `download.py` / `refetch.py` - download tender documents for the test set.
-- `tenders/` - downloaded tender text and PDF-derived text fixtures.
-
-## Requirements
-
-- Python 3.11 or newer
-- PostgreSQL with the pgvector extension available
-- A Groq API key
-
-The main Python dependencies include:
-
-```text
-python-dotenv
-langchain-groq
-langgraph
-pydantic
-psycopg[binary]
-pgvector
-rank-bm25
-sentence-transformers
-requests
-beautifulsoup4
-pypdf
-```
+1. **Find.** `portal.py` lists open tenders from [Benin's procurement portal](https://www.marches-publics.bj/appels-doffres) and skips ones already in the database.
+2. **Read.** `ocr.py` uses the PDF's own text when there is any, and otherwise recognises the scanned pages locally with RapidOCR.
+3. **Retrieve.** Long documents are split into chunks and stored in Postgres with pgvector. Dense embeddings and BM25 keyword search are combined with reciprocal rank fusion, so only the relevant parts reach the model.
+4. **Extract.** A Groq-hosted model fills in a Pydantic schema. It is told to leave missing fields empty and never guess.
+5. **Check.** A LangGraph workflow retries once when something looks wrong. The deadline read from the document is then compared with the portal's own record. Any conflict marks the tender `needs_review`, and only `ready` tenders can be posted.
+6. **Publish.** `telegram_post.py` writes a French post with a link to the official notice. It previews by default and publishes only with `--send`.
 
 ## Setup
 
-Create and activate a virtual environment:
+You need Python 3.11 or newer, a Postgres database with pgvector ([Neon](https://neon.tech) works), and a [Groq](https://console.groq.com) API key.
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-```
-
-Install the required packages:
-
-```powershell
 python -m pip install -r requirements.txt
 ```
 
-Start PostgreSQL and create a database, then configure the environment:
+Create a `.env` file:
 
 ```text
 GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=your_groq_model_name
-DATABASE_URL=postgresql://postgres:password@localhost:5432/tenderscope
+GROQ_MODEL=openai/gpt-oss-120b
+DATABASE_URL=your_postgres_connection_string
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHANNEL=@your_channel
 ```
 
-The default database connection is `postgresql://postgres:dev@localhost:5432/tenderscope`. An optional `.env` file can hold the configuration values above. For a hosted database such as Neon, set `DATABASE_URL` to the connection string it gives you.
+The Telegram lines are only needed for publishing. The bot must be an admin of the channel.
 
 ## Usage
 
-Extract a tender directly from sample text:
+Process the newest tenders:
 
 ```powershell
-python extract.py
+python pipeline.py --limit 5
 ```
 
-Extract a tender from a PDF URL:
+Preview the posts, then publish them:
+
+```powershell
+python telegram_post.py
+python telegram_post.py --send
+```
+
+Extract any other tender PDF:
 
 ```powershell
 python rag_extract.py "https://example.org/tender.pdf"
 ```
 
-Run the LangGraph extraction workflow:
+## Evaluation
 
-```powershell
-python graph.py
-```
-
-Test PostgreSQL chunk storage and hybrid search:
-
-```powershell
-python check_store.py
-```
-
-Download the configured tender documents:
-
-```powershell
-python download.py
-```
-
-Run the evaluation suite:
+`evaluate.py` scores extraction on 13 English and French tenders from Benin, Nigeria and Ghana, 66 fields in total.
 
 ```powershell
 python evaluate.py
 ```
 
-Evaluation score is reported as the number of fields passed across all test cases.
+The last complete run scored 65 of 66. Results vary slightly between runs.
+
+The evaluation covers extraction only. It does not measure OCR accuracy.
+
+The unit tests need no keys, database or network:
+
+```powershell
+python -m pytest
+```
+
+## Limitations
+
+- OCR makes small mistakes, and stamps or handwriting can be misread. Every post links to the official notice.
+- OCR takes about 20 seconds a page on a laptop CPU, and only the first 10 pages of a scan are read.
+- Groq's free tier limits how many tenders can be processed in a day. When the limit is reached the run stops, and the next run carries on from there.
+- The portal's data feed is not a documented public API, so it could change.
+
+## Project layout
+
+| File | Purpose |
+| --- | --- |
+| `pipeline.py` | Runs the steps from finding tenders to saving them |
+| `portal.py` | Lists and downloads tenders from the portal |
+| `ocr.py` | Reads text and scanned PDFs |
+| `extract.py` | Tender schema and LLM extraction |
+| `graph.py` | LangGraph extract, check and retry workflow |
+| `rag_extract.py`, `store.py`, `search.py` | Chunking, embeddings and hybrid retrieval |
+| `db.py` | Table of extracted tenders |
+| `telegram_post.py` | Formats and publishes posts |
+| `evaluate.py`, `cases.py`, `tenders/` | Evaluation and its test documents |
+| `download.py`, `refetch.py` | Fetched the evaluation documents |
+| `check_store.py` | Quick check of the vector store |
+| `tests/` | Unit tests |
