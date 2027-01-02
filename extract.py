@@ -9,7 +9,10 @@ load_dotenv()
 
 class Tender(BaseModel):
     title: str
-    buyer: str | None = Field(description="Organisation issuing the tender.")
+    buyer: str | None = Field(
+        description="Organisation issuing the tender. If several act as a group, give the "
+                    "lead member (e.g. mandataire) that invites the bids."
+    )
     country: str | None
     deadline: date | None = Field(description="Submission deadline")
     budget: str | None = Field(description="Amount with currency, as written")
@@ -17,7 +20,8 @@ class Tender(BaseModel):
     description="Everything a bidder must have, submit or pay to take part, "
                 "including eligibility, registration level, documents, "
                 "submission format (e.g. sealed envelope), bid security, fees, "
-                "and any terms or schedules the bid must comply with. "
+                "and any terms or schedules the bid must comply with, even if only "
+                "referred to by name. Not the goods or services being bought. "
                 "Use an empty list if none are stated."
     )
     contract_terms: list [str] = Field(

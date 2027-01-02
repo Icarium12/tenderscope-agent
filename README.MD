@@ -102,7 +102,7 @@ GROQ_MODEL=your_groq_model_name
 DATABASE_URL=postgresql://postgres:password@localhost:5432/tenderscope
 ```
 
-The default database connection is `postgresql://postgres:dev@localhost:5432/tenderscope`. An optional `.env` file can hold the configuration values above.
+The default database connection is `postgresql://postgres:dev@localhost:5432/tenderscope`. An optional `.env` file can hold the configuration values above. For a hosted database such as Neon, set `DATABASE_URL` to the connection string it gives you.
 
 ## Usage
 

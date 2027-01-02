@@ -3,11 +3,13 @@ import os
 import re
 
 import psycopg
+from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
 from rank_bm25 import BM25Okapi
 
 from search import model
 
+load_dotenv()
 
 DSN = os.getenv("DATABASE_URL",  "postgresql://postgres:dev@localhost:5432/tenderscope")
 MODEL_NAME = "intfloat/multilingual-e5-small"
